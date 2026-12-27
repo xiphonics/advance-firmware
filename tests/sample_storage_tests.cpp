@@ -53,3 +53,27 @@ TEST_CASE("A sample must fit entirely in one storage region") {
   CHECK_FALSE(AdvanceSampleStorage::FitsInEither(8, 16, 8, 16, 12));
   CHECK(AdvanceSampleStorage::FitsInEither(8, 16, 8, 16, 8));
 }
+
+TEST_CASE("Single-chip sample storage never selects the absent second chip") {
+  using namespace AdvanceSampleStorage;
+  constexpr uint32_t capacity = 16U * 1024U * 1024U;
+  CHECK(GetAvailableCapacity(0, 0) + GetAvailableCapacity(0, capacity) ==
+        capacity);
+  CHECK(SelectStore(0, 0, 0, capacity, capacity) == Store::Second);
+  CHECK(SelectStore(0, 0, 0, capacity, capacity + 1) == Store::None);
+  CHECK(SelectStore(0, 0, capacity, capacity, 1) == Store::None);
+  CHECK(SelectStore(0, 0, capacity - 3, capacity, 1) == Store::None);
+  CHECK_FALSE(FitsInEither(0, 0, capacity, capacity, 1));
+  CHECK_FALSE(Fits(0, 0, 0));
+  CHECK(SelectStore(0, 0, 0, 0, 0) == Store::None);
+}
+
+TEST_CASE("Sample storage chooses the smallest region that fits") {
+  using namespace AdvanceSampleStorage;
+  CHECK(SelectStore(0, 32, 0, 16, 8) == Store::Second);
+  CHECK(SelectStore(24, 32, 0, 16, 8) == Store::First);
+  CHECK(SelectStore(0, 32, 0, 16, 20) == Store::First);
+  CHECK(SelectStore(0, 16, 0, 16, 8) == Store::Second);
+  CHECK(SelectStore(1, 16, 0, 16, 13) == Store::Second);
+  CHECK(SelectStore(0, 16, 0, 16, 17) == Store::None);
+}

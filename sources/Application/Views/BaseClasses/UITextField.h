@@ -21,12 +21,13 @@
 #define MAX_UITEXTFIELD_LABEL_LENGTH 9
 
 template <uint8_t MaxLength>
-class UITextField : public UIField, public Observable {
+class UITextField : public UIField, public Observable, public UITextInput {
 public:
   UITextField(Variable &v, const GUIPoint &position,
               const etl::string<MAX_UITEXTFIELD_LABEL_LENGTH> &label,
               uint8_t fourcc, const etl::string<MaxLength> &defaultValue_,
-              bool clearDefaultOnFirstEdit = false);
+              bool clearDefaultOnFirstEdit = false,
+              const char *keyboardTitle = "TEXT");
 
   virtual ~UITextField();
   void Draw(GUIWindow &w, int offset = 0);
@@ -38,6 +39,13 @@ public:
 
   // Set the variable this UITextField is bound to
   void SetVariable(Variable &v);
+  UITextInput *GetTextInput() override { return this; }
+  const char *GetTextInputValue() const override;
+  uint8_t GetTextInputMaxLength() const override { return MaxLength; }
+  const char *GetTextInputTitle() const override {
+    return keyboardTitle_.c_str();
+  }
+  void SetTextInputValue(const char *value) override;
 
 private:
   int selected_;
@@ -48,6 +56,8 @@ private:
   uint8_t fourcc_;
   etl::string<MaxLength> defaultValue_;
   bool clearDefaultOnFirstEdit_;
+  etl::string<28> keyboardTitle_;
+  mutable etl::string<MaxLength> textInputBuffer_;
 };
 
 #include "UITextField.ipp"

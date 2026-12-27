@@ -16,18 +16,21 @@ template <uint8_t MaxLength>
 UITextField<MaxLength>::UITextField(
     Variable &v, const GUIPoint &position,
     const etl::string<MAX_UITEXTFIELD_LABEL_LENGTH> &label, uint8_t fourcc,
-    const etl::string<MaxLength> &defaultValue_, bool clearDefaultOnFirstEdit)
+    const etl::string<MaxLength> &defaultValue_, bool clearDefaultOnFirstEdit,
+    const char *keyboardTitle)
     : UIField(position), src_(&v), label_(label), fourcc_(fourcc),
       defaultValue_(defaultValue_),
-      clearDefaultOnFirstEdit_(clearDefaultOnFirstEdit) {}
+      clearDefaultOnFirstEdit_(clearDefaultOnFirstEdit),
+      keyboardTitle_(keyboardTitle) {}
 
-template <uint8_t MaxLength> UITextField<MaxLength>::~UITextField(){};
+template <uint8_t MaxLength> UITextField<MaxLength>::~UITextField() {};
 
 template <uint8_t MaxLength>
 void UITextField<MaxLength>::Draw(GUIWindow &w, int offset) {
 
   GUITextProperties props;
-  GUIPoint position = GetPosition();
+  props.region_ = GetTextRegion();
+  GUIPoint position = GetTextPosition();
   position._y += offset;
 
   ((AppWindow &)w).SetColor(CD_NORMAL);
@@ -166,3 +169,22 @@ void UITextField<MaxLength>::SetVariable(Variable &v) {
   src_ = &v;
   currentChar_ = 0; // Reset cursor position
 };
+
+template <uint8_t MaxLength>
+const char *UITextField<MaxLength>::GetTextInputValue() const {
+  const auto value = src_->GetString();
+  if (value.empty()) {
+    textInputBuffer_ = defaultValue_;
+  } else {
+    textInputBuffer_ = value.substr(0, MaxLength);
+  }
+  return textInputBuffer_.c_str();
+}
+
+template <uint8_t MaxLength>
+void UITextField<MaxLength>::SetTextInputValue(const char *value) {
+  src_->SetString(value, true);
+  SetChanged();
+  NotifyObservers(
+      reinterpret_cast<I_ObservableData *>(static_cast<uintptr_t>(fourcc_)));
+}

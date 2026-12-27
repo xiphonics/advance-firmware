@@ -61,7 +61,9 @@ private:
   void resetLedCache();
 
   void handleFaderMove(int faderIndex, uint8_t value);
-  void updateProjectMixerFader(int faderIndex, uint8_t value);
+  bool handleTrackAction(int32_t channel, bool pressed);
+  uint8_t channelMuteMask() const;
+  void restoreChannelMuteMask(uint8_t mask);
   uint8_t velocityForPackedRgb(uint32_t rgb) const;
   void setTrackLed(int channel, uint8_t value);
   void setSceneLed(int row, uint8_t value);
@@ -83,9 +85,29 @@ private:
   }
 
 private:
+  struct FaderPickupState {
+    int32_t previousVolume = -1;
+    int32_t lastWrittenValue = -1;
+    bool pickedUp = false;
+  };
+
+  enum class TrackAction : uint8_t { None, Mute, Solo };
+  struct TrackGesture {
+    TrackAction action = TrackAction::None;
+    uint8_t previousMuteMask = 0;
+    uint8_t previousSoloMask = 0;
+    bool undoOnRelease = true;
+  };
+
+  bool soloHeld_ = false;
+  bool muteHeld_ = false;
+  uint8_t soloMask_ = 0;
+  uint8_t soloMuteMask_ = 0;
+  TrackGesture trackGestures_[kApcButtonCount];
   bool introduced_;
   bool shiftHeld_;
   bool baseGridColorsCached_;
+  bool ledsWereRunning_ = false;
   uint8_t emptyColor_;
   uint8_t noteOffColor_;
   uint8_t firstPatternColor_;
@@ -94,4 +116,5 @@ private:
   uint8_t gridLedBehavior_[kApcButtonCount][kApcButtonCount];
   uint8_t trackLedValue_[kApcButtonCount];
   uint8_t sceneLedValue_[kApcButtonCount];
+  FaderPickupState faderPickup_[kApcFaderCount];
 };

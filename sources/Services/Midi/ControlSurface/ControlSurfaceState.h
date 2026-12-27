@@ -17,10 +17,10 @@ struct ControlSurfaceState {
     NoteOff,
     FirstPattern,
     Playing,
-    Queued,
-    Muted
+    Queued
   };
   Cell cells[8][8];
+  bool channelMuted[8];
   bool isRunning;
   bool isLiveMode;
 };

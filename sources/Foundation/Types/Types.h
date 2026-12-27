@@ -230,7 +230,6 @@ struct FourCC {
     VarMidiInputDevice,
     VarMidiClockSync,
     VarRemoteUI,
-    VarUIFont,
 
     VarChannel1Volume,
     VarChannel2Volume,
@@ -463,7 +462,6 @@ struct FourCC {
   ETL_ENUM_TYPE(VarMidiClockSync, "MIDICLOCKSYNC")
   ETL_ENUM_TYPE(VarRemoteUI, "REMOTEUI")
   ETL_ENUM_TYPE(VarInstrumentAudition, "INSTAUDITION")
-  ETL_ENUM_TYPE(VarUIFont, "UIFONT")
   ETL_ENUM_TYPE(VarThemeName, "THEMENAME")
   ETL_ENUM_TYPE(VarScaleRoot, "scaleroot")
   ETL_ENUM_TYPE(StarLoomInstrumentShape, "shape")

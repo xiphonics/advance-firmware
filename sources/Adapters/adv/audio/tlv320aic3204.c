@@ -10,6 +10,7 @@
  * Previously granted BSD permissions are preserved. See LICENSING.md.
  */
 #include "tlv320aic3204.h"
+#include "Adapters/adv/system/boardRevision.h"
 #include "Adapters/adv/system/i2cTransfer.h"
 #include "gpio.h"
 #include "stm32h7xx_hal.h"
@@ -134,7 +135,11 @@ void tlv320_init() {
   codecInitialized = true;
   /*
 Assumption
-AVdd = 1.8V, DVdd = 1.8V
+For board major revision 2:
+AVdd = 1.72V from the internal analog LDO; LDOIN supplied with 1.9-3.6V.
+AVdd must not be driven by the external 1.8V supply.
+Earlier boards (or missing board metadata) use external 1.8V AVdd.
+DVdd source is selected by the hardware LDO_SELECT pin, not software.
 MCLK = 11.2896MHz (44.1KHz)
 Ext C = 47uF
 Based on C the wait time will change.
@@ -161,22 +166,40 @@ DOSR 128
   tlv320write(0x3C, 0x08);
   // Select Page 1
   tlv320write(0x00, 0x01);
-  // Disable Internal Crude AVdd in presence of external AVdd supply or before
+  const uint8_t boardRevision = advReadBoardRevision();
+  if (boardRevision >= 2) {
+    // Establish AVdd before disconnecting its weak DVdd supply. Keep analog
+    // blocks disabled until the LDO is enabled (SLAA404C, appendix C.2).
+    tlv320write(0x02, 0x09);
+  }
+  // Disable Internal Crude AVdd in presence of external AVdd supply or after
   // powering up internal AVdd LDO
+  // For internal AVdd, the LDO must already be enabled by the step above.
   tlv320write(0x01, 0x08);
-  // Enable Master Analog Power Control
-  //  TODO Check this
-  tlv320write(0x02, 0x00);
+  // Enable Master Analog Power Control and the internal AVdd LDO.
+  // P1_R2: D3 = 0 enables analog blocks, D0 = 1 powers up the analog LDO;
+  // D7-D4 = 0 keeps both LDO voltage settings at nominal 1.72V (TI SLAA557).
+  // Enable the LDO only on boards with major revision >= 2; legacy boards
+  // already drive AVdd externally and must leave the internal LDO disabled.
+  // Major revision 2 introduced internal codec AVdd regulation. Minor/patch
+  // revisions do not change the supply selection; absent metadata stays legacy.
+  tlv320write(0x02, boardRevision >= 2 ? 0x01 : 0x00);
 
   // configure HP detect
   // Configure MFP3 GPIO disabled
   tlv320write(0, 0);
   tlv320write(0x38, 0x0);
   // enable MICBIAS
+  // MICBIAS is on page 1; MFP3 and headset detection are on page 0.
+  tlv320write(0x00, 0x01);
   tlv320write(0x33, 0x40);
   // Configure headset detect (64ms debounce time)
+  tlv320write(0x00, 0x00);
   tlv320write(0x43, 0x88);
 
+  // Reference, headphone startup and common-mode controls are on page 1.
+  // In particular, page 0 register 0x14 is ADC oversampling, not HP startup.
+  tlv320write(0x00, 0x01);
   // Set the REF charging time to 40ms
   tlv320write(0x7b, 0x01);
   // HP soft stepping settings for optimal pop performance at power up Rpop used

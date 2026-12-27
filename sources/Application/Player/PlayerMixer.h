@@ -20,15 +20,14 @@
 #include "Application/Model/Project.h"
 #include "Application/Views/ViewData.h"
 #include "Foundation/Observable.h"
-#include "Foundation/T_Singleton.h"
 #include "Foundation/Types/Types.h"
 #include "PlayerChannel.h"
 #include "Services/Audio/AudioOut.h"
 #include <cstdint>
 
-class PlayerMixer : public T_Singleton<PlayerMixer>,
-                    public Observable,
-                    public I_Observer {
+// Player owns the mixer. Constructing a separate singleton would reconstruct
+// the active channels in their shared static storage.
+class PlayerMixer : public Observable, public I_Observer {
 public:
   PlayerMixer();
   virtual ~PlayerMixer(){};

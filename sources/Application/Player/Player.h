@@ -144,6 +144,10 @@ public:
 
   void ProcessCommands(bool profileChannels = false);
   bool ProcessChannelCommand(int channel, TrackerCommand cmd, ushort param);
+  // Tables use the same mixer and voices as phrase playback.
+  bool ProcessVoiceCommand(int channel, TrackerCommand cmd, ushort param) {
+    return mixer_.ProcessVoiceCommand(channel, cmd, param);
+  }
 
   void StartStreaming(const char *name, int startSample = 0);
   void StartLoopingStreaming(const char *name);

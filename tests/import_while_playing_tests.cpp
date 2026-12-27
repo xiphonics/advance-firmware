@@ -551,7 +551,8 @@ TEST_CASE("PlayerMixer stub IsStreamingActive returns false when no streamer") {
   // In HOST_TEST builds, PlayerMixer::IsStreamingActive() always returns false
   // (the stub has no real file streamer). This test verifies the API compiles
   // and returns a deterministic value.
-  CHECK_FALSE(PlayerMixer::GetInstance()->IsStreamingActive());
+  PlayerMixer mixer;
+  CHECK_FALSE(mixer.IsStreamingActive());
 }
 
 TEST_CASE("Player stub IsStreamingActive returns false when no streamer") {

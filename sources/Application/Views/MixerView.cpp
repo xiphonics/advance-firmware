@@ -22,16 +22,19 @@
 
 namespace {
 
-constexpr int MixerStripX = 5;
+constexpr int MixerStripShift = -1;
+constexpr int MixerStripX = 5 + MixerStripShift;
 constexpr int MixerStripStride = 3;
 // VU meters grow upwards from a baseline at (anchorY + height - 1). The strip
 // labels sit one row below the baseline and the VOL field one row below that.
 // The meters leave room for the permanent FX send rows above the bottom map.
 constexpr int MixerVuMeterHeight = 9;
-constexpr int MixerStripLabelY = 12;
-constexpr int MixerFieldBaseY = 13;
-constexpr int MixerRowLabelX = 1;
+constexpr int MixerStripLabelY = 9;
+constexpr int MixerFieldBaseY = 10;
+constexpr int MixerRowLabelX = 0;
 constexpr int MixerMasterStripIndex = SONG_CHANNEL_COUNT;
+constexpr int MixerMasterVuXOffset =
+    MixerMasterStripIndex * MixerStripStride + MixerStripShift;
 constexpr int MixerVolumeRow = 0;
 constexpr int MixerFirstEffectRow = 1;
 // Keep FX1 and FX2 available in the model while hiding their Mixer rows.
@@ -47,8 +50,6 @@ int32_t ScaleVuBarsForHeight(int32_t bars, int meterHeight) {
   return std::min<int32_t>((bars * localMeterMax) / VU_METER_MAX,
                            localMeterMax);
 }
-
-constexpr int MixerMasterVuXOffset = MixerMasterStripIndex * MixerStripStride;
 
 FourCC GetChannelVolumeFourCC(int channel) {
   static const FourCC ids[] = {
@@ -437,7 +438,8 @@ void MixerView::drawMixerLabels(Player *player, GUITextProperties props) {
       SetColor(CD_NORMAL);
       props.invert_ = false;
     }
-    DrawString(MixerRowLabelX, MixerFieldBaseY + row, rowLabel, props);
+    DrawRegionString(TEXT_REGION_BODY, MixerRowLabelX, MixerFieldBaseY + row,
+                     rowLabel, props);
   }
 
   for (int strip = 0; strip < MixerStripCount; ++strip) {
@@ -463,7 +465,8 @@ void MixerView::drawMixerLabels(Player *player, GUITextProperties props) {
       props.invert_ = false;
     }
 
-    DrawString(GetMixerStripX(strip), MixerStripLabelY, label, props);
+    DrawRegionString(TEXT_REGION_BODY, GetMixerStripX(strip), MixerStripLabelY,
+                     label, props);
   }
 
   SetColor(CD_NORMAL);
@@ -480,8 +483,8 @@ void MixerView::DrawView() {
   props.invert_ = false;
   drawMixerLabels(player, props);
   FieldView::Redraw();
-  drawMasterVuMeter(player, props, false, MixerMasterVuXOffset,
-                    MixerVuMeterHeight);
+  drawMasterVuMeter(player, props, true, MixerMasterVuXOffset,
+                    MixerVuMeterHeight, false);
   drawMap();
   drawNotes();
 
@@ -512,7 +515,7 @@ void MixerView::AnimationUpdate() {
   if (levels) {
     drawChannelVUMeters(levels, player, props);
     drawMasterVuMeter(player, props, false, MixerMasterVuXOffset,
-                      MixerVuMeterHeight);
+                      MixerVuMeterHeight, false);
   }
 
   drawNotes();

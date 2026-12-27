@@ -12,6 +12,7 @@
  */
 
 #include "FieldView.h"
+#include "Application/Views/ModalDialogs/KeyboardModalView.h"
 #include "System/Console/Trace.h"
 #include "UIFieldInputDispatcher.h"
 #include "UIIntVarField.h"
@@ -65,6 +66,14 @@ void FieldView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (focus_ == 0)
       return;
     focus_->SetFocus();
+  }
+
+  if (pressed && (mask == EPBM_ENTER || mask == EPBM_EDIT)) {
+    if (UITextInput *textInput = focus_->GetTextInput()) {
+      DoModal(KeyboardModalView::Create(*this, *textInput));
+      isDirty_ = true;
+      return;
+    }
   }
 
   if (UIFieldInputDispatcher::ProcessButtonMask(*focus_, mask)) {

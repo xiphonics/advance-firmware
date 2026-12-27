@@ -809,11 +809,7 @@ void Player::FillControlSurfaceState(ControlSurfaceState &state,
   const int stateMaxChan =
       (SONG_CHANNEL_COUNT < matrixSize) ? SONG_CHANNEL_COUNT : matrixSize;
   for (int channel = 0; channel < stateMaxChan; ++channel) {
-    if (mixer_.IsChannelMuted(channel)) {
-      for (int row = 0; row < matrixSize; ++row) {
-        state.cells[channel][row] = ControlSurfaceState::Cell::Muted;
-      }
-    }
+    state.channelMuted[channel] = mixer_.IsChannelMuted(channel);
 
     const QueueingMode qMode = liveQueueingMode_[channel];
     if (qMode != QM_NONE && qMode != QM_CHAINSTOP) {
@@ -823,7 +819,8 @@ void Player::FillControlSurfaceState(ControlSurfaceState &state,
       }
     }
 
-    if (mixer_.IsChannelPlaying(channel) && viewData_ != nullptr) {
+    if (state.isRunning && mixer_.IsChannelPlaying(channel) &&
+        viewData_ != nullptr) {
       if (viewData_->currentPlayChain_[channel] != 0xFF) {
         const int row = viewData_->songPlayPos_[channel] - windowOffset;
         if (row >= 0 && row < matrixSize &&

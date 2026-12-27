@@ -78,6 +78,21 @@ The 8 scene buttons on the right side of the grid provide song row launching:
 Additionally **with Shift held:**
 * **Scene button 8** (bottom-right) acts as the transport button — toggles Live playback start/stop
 
+### Channel Solo and Mute
+
+In Live mode, hold **Shift + Solo** (the second scene button) or
+**Shift + Mute** (the third scene button), then press a track button above
+one of the eight faders to solo or mute that channel.
+
+* Release the track button first to restore the previous state.
+* Release Solo/Mute or Shift first to latch the action.
+* Repeat the combination on the same channel to toggle the latched action off.
+
+Solo restores the previous channel mute states when toggled off. While the
+modifier is held, the track LEDs show the soloed channel or muted channels.
+Without Shift, Solo and Mute continue to launch their corresponding song rows.
+The four arrow buttons still provide song window scrolling.
+
 ### LED Feedback
 
 The APC Mini Mk2's RGB pads provide rich visual feedback:

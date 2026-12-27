@@ -174,12 +174,12 @@ static void HAL_FMC_MspInit(void) {
   /** Initializes the peripherals clock
    */
   PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FMC;
-  PeriphClkInitStruct.PLL2.PLL2M = 1;
-  PeriphClkInitStruct.PLL2.PLL2N = 85;
+  PeriphClkInitStruct.PLL2.PLL2M = 9;
+  PeriphClkInitStruct.PLL2.PLL2N = 287;
   PeriphClkInitStruct.PLL2.PLL2P = 17;
   PeriphClkInitStruct.PLL2.PLL2Q = 2;
-  PeriphClkInitStruct.PLL2.PLL2R = 8;
-  PeriphClkInitStruct.PLL2.PLL2RGE = RCC_PLL2VCIRANGE_3;
+  PeriphClkInitStruct.PLL2.PLL2R = 2;
+  PeriphClkInitStruct.PLL2.PLL2RGE = RCC_PLL2VCIRANGE_0;
   PeriphClkInitStruct.PLL2.PLL2VCOSEL = RCC_PLL2VCOWIDE;
   PeriphClkInitStruct.FmcClockSelection = RCC_FMCCLKSOURCE_PLL2;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK) {

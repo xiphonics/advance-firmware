@@ -12,7 +12,6 @@
  */
 
 #include "DeviceView.h"
-#include "Adapters/adv/audio/record.h"
 #include "Application/AppWindow.h"
 #include "Application/Model/FirmwareVersion.h"
 #include "Application/Model/Scale.h"
@@ -24,6 +23,7 @@
 #include "BaseClasses/UIIntVarField.h"
 #include "BaseClasses/UITempoField.h"
 #include "Services/Audio/Audio.h"
+#include "Services/Audio/AudioRecording.h"
 #include "Services/Midi/MidiService.h"
 #include "System/System/System.h"
 #include "platform.h"
@@ -124,6 +124,7 @@ DeviceView::DeviceView(GUIWindow &w, ViewData *data) : FieldView(w, data) {
   // y=17 -> y=20, just above Battery health (y=21)
   position._y += 3;
   actionField_.emplace_back("Credits", FourCC::ActionShowCredits, position);
+  actionField_.back().SetTextRegion(TEXT_REGION_BODY_LOWER, 4, 17);
   fieldList_.insert(fieldList_.end(), &(*actionField_.rbegin()));
   (*actionField_.rbegin()).AddObserver(*this);
 }
@@ -168,10 +169,11 @@ void DeviceView::DrawView() {
   FieldView::Redraw();
 
   // Draw battery health
-  pos._x = SCREEN_MAP_WIDTH + 1;
-  pos._y = 21;
+  pos._x = 1;
+  pos._y = 1;
   SetColor(CD_NORMAL);
-  DrawString(pos._x, pos._y, "Battery health:", props);
+  DrawRegionString(TEXT_REGION_BODY_LOWER, pos._x, pos._y,
+                   "Battery health:", props);
 
   pos._x += strlen("Battery health") + 1;
   int16_t soh = battery_health();
@@ -179,17 +181,21 @@ void DeviceView::DrawView() {
   (soh < 0) ? npf_snprintf(sohText, sizeof(sohText), "%s", "NA")
             : npf_snprintf(sohText, sizeof(sohText), "%i%%", soh);
   SetColor(CD_NORMAL);
-  DrawString(pos._x, pos._y, sohText, props);
+  DrawRegionString(TEXT_REGION_BODY_LOWER, pos._x, pos._y, sohText, props);
 
   SetColor(CD_NORMAL);
   drawMap();
 
-  pos._x = SCREEN_MAP_WIDTH + 1;
-  pos._y = SCREEN_HEIGHT - 1;
+  pos._x = 1;
+  pos._y = 3;
 
   const FirmwareVersionString buildString = FormatFirmwareRelease();
   SetColor(CD_NORMAL);
-  DrawString(pos._x, pos._y, buildString.c_str(), props);
+  DrawRegionString(TEXT_REGION_BODY_LOWER, pos._x, pos._y, buildString.c_str(),
+                   props);
+  pos._x += static_cast<int16_t>(buildString.size()) + 1;
+  // TODO: Add board detection here; show the Advance board until then.
+  DrawRegionString(TEXT_REGION_BODY_LOWER, pos._x, pos._y, "Adv", props);
 };
 
 void DeviceView::Update(Observable &, I_ObservableData *data) {
@@ -296,7 +302,7 @@ void DeviceView::drawSectionHeaders() {
   const GUIPoint anchor = GetAnchor();
 
   SetColor(CD_HILITE2);
-  DrawString(anchor._x, anchor._y, "MIDI", props);
+  DrawRegionString(TEXT_REGION_BODY, anchor._x, anchor._y, "MIDI", props);
 }
 
 void DeviceView::addSwatchField(ColorDefinition color, GUIPoint position) {

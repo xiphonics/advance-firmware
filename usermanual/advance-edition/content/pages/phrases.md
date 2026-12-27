@@ -33,6 +33,7 @@ With a selection active, press <span class="minikeys">ENTER</span>+<span class="
 
 Phrase resampling renders only the selected rows, writes `resample.wav` into the current project's samples folder, and loads it into the sample pool.
 
+
 In Song mode <span class="minikeys">Play</span> starts and stops playback from Step 00, soloing the current phrase
 
 In Live mode <span class="minikeys">Play</span> queues the Edited Chain Step from 00

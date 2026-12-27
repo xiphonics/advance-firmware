@@ -14,7 +14,6 @@
 #include "TablePlayback.h"
 #include "Application/Instruments/I_Instrument.h"
 #include "Application/Player/Player.h"
-#include "Application/Player/PlayerMixer.h"
 
 TablePlayback TablePlayback::playback_[SONG_CHANNEL_COUNT];
 TablePlayback TablePlayback::automationPlayback_[SONG_CHANNEL_COUNT];
@@ -270,7 +269,7 @@ void TablePlayback::ProcessStep(TablePlayerChange &tpc, uchar currentNote,
               Player::GetInstance()->ProcessChannelCommand(
                   channel_, fx.cmd[column], fx.param[column]);
           if (!handledLocally && !handledByPlayer &&
-              !PlayerMixer::GetInstance()->ProcessVoiceCommand(
+              !Player::GetInstance()->ProcessVoiceCommand(
                   channel_, fx.cmd[column], fx.param[column])) {
             instrument_->ProcessCommand(channel_, fx.cmd[column],
                                         fx.param[column]);

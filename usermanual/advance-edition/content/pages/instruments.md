@@ -124,6 +124,8 @@ Press <span class="minikeys">NAV</span>+<span class="minikeys">RIGHT</span> from
   | **Spd** | Speed | `00`-`FF` in `spd` mode, or `4/1`, `2/1`, `1/1`, `1/2`, `1/4`, `1/8`, `1/16`, `1/32`, `1/2T`, `1/4T`, `1/8T`, `1/16T` in `syn` mode |
   | **Lvl** | Level | `00`-`FF`, clamped to the selected target's range |
 
+LFO speeds: In Spd mode, the LFO rate ranges from 0.01 Hz to 15 Hz, one cycle every 100 seconds at the slow end and about 67 milliseconds at the fast end. The `00`–`FF` value maps logarithmically across that range; the default value (`A0`) is about 1 Hz.
+
 ## Original Sample Instrument
 
 This is the earlier sampler instrument, preserved for compatibility with older projects. It is available in the instrument type list only when the loaded project already contains an Original Sample instrument.
@@ -203,7 +205,7 @@ The status bar at the bottom of the screen shows additional information about th
 - Sample memory required after import in bytes
 - Available project sample storage size in bytes
 
-If the selected sample cannot fit in either sample memory area, the status line
+If the selected sample cannot fit in an available sample memory area, the status line
 is shown in a warning color.
 
 ### Basic Controls

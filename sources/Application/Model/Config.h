@@ -64,7 +64,6 @@ private:
   WatchedVariable remoteUI_;
   WatchedVariable instrumentAudition_;
   WatchedVariable importResampler_;
-  WatchedVariable uiFont_;
   StringVariable<MAX_VARIABLE_STRING_LENGTH> themeName_;
   WatchedVariable backlightLevel_;
   WatchedVariable outputVolume_;

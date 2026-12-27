@@ -19,6 +19,15 @@
 #include "UIFramework/SimpleBaseClasses/GUIWindow.h"
 #include "View.h"
 
+class UITextInput {
+public:
+  virtual ~UITextInput() = default;
+  virtual const char *GetTextInputValue() const = 0;
+  virtual uint8_t GetTextInputMaxLength() const = 0;
+  virtual const char *GetTextInputTitle() const = 0;
+  virtual void SetTextInputValue(const char *value) = 0;
+};
+
 class UIField {
 public:
   UIField(const GUIPoint &position);
@@ -35,6 +44,15 @@ public:
   void SetPosition(GUIPoint &);
   virtual GUIPoint GetPosition();
   GUIColor GetColor();
+  void SetTextRegion(uint8_t region, int8_t originX = 0, int8_t originY = 0) {
+    region_ = region;
+    textOriginX_ = originX;
+    textOriginY_ = originY;
+  }
+  uint8_t GetTextRegion() const { return region_; }
+  GUIPoint GetTextPosition() {
+    return GUIPoint(x_ - textOriginX_, y_ - textOriginY_);
+  }
 
   virtual bool IsStatic();
 
@@ -43,10 +61,14 @@ public:
   // UIIntVarField: several field types (actions, text, and the FM6 algorithm
   // and parameter fields) derive from UIField directly.
   virtual bool HasVariable() const;
+  virtual UITextInput *GetTextInput() { return nullptr; }
 
 protected:
   uint8_t x_;
   uint8_t y_;
   bool focus_;
+  // Navigation coordinates can span regions; rendering always uses local cells.
+  uint8_t region_ = TEXT_REGION_BODY;
+  int8_t textOriginX_ = 0, textOriginY_ = 0;
 };
 #endif

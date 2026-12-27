@@ -34,10 +34,13 @@ constexpr int kApcGridMinNote = 0x00;
 constexpr int kApcGridMaxNote = 0x3F;
 constexpr int kApcTrackScrollButtonOffset = 4;
 constexpr int kApcShiftNote = 0x7A;
+constexpr int32_t apcSoloRow = 1;
+constexpr int32_t apcMuteRow = 2;
 constexpr int kApcFaderMinCc = 0x30;
 constexpr int kApcFaderMaxCc = 0x38;
 
 constexpr uint8_t kApcSolidFull = 0x96;
+constexpr uint8_t kApcSolidDim = 0x91;
 constexpr uint8_t kApcPulse = 0x98;
 
 constexpr uint8_t kApcLedOff = 0x00;
@@ -46,7 +49,6 @@ constexpr uint8_t kApcLedBlink = 0x02;
 
 constexpr uint8_t kApcColorOff = 0;
 constexpr uint8_t kApcColorWhite = 3;
-constexpr uint8_t kApcColorRed = 5;
 constexpr uint8_t kApcColorAmber = 9;
 constexpr uint8_t kApcColorYellow = 13;
 constexpr uint8_t kApcColorDimGreen = 22;
@@ -232,6 +234,17 @@ bool ApcMiniMk2Surface::Init(MidiService &midiService) {
   introduced_ = false;
   shiftHeld_ = false;
   baseGridColorsCached_ = false;
+  ledsWereRunning_ = false;
+  soloHeld_ = false;
+  muteHeld_ = false;
+  soloMask_ = 0;
+  soloMuteMask_ = 0;
+  for (auto &gesture : trackGestures_) {
+    gesture = {};
+  }
+  for (auto &state : faderPickup_) {
+    state = {};
+  }
   resetLedCache();
   return true;
 }
@@ -273,6 +286,12 @@ bool ApcMiniMk2Surface::OnMidiMessage(MidiMessage &message) {
   }
 
   if (decodeTrackButton(message.data1_, channel)) {
+    if (handleTrackAction(channel, isPress(message))) {
+      MarkLedsDirty();
+      RefreshLeds();
+      message.Consume();
+      return true;
+    }
     if (!IsLiveModeActive()) {
       return false;
     }
@@ -308,6 +327,30 @@ bool ApcMiniMk2Surface::OnMidiMessage(MidiMessage &message) {
   }
 
   if (decodeSceneButton(message.data1_, row)) {
+    // Process modifier releases even if SHIFT or Live mode was released first.
+    if ((row == apcSoloRow || row == apcMuteRow) &&
+        ((IsLiveModeActive() && shiftHeld_ && isPress(message)) ||
+         (isRelease(message) && ((row == apcSoloRow && soloHeld_) ||
+                                 (row == apcMuteRow && muteHeld_))))) {
+      if (isRelease(message)) {
+        const TrackAction action =
+            (row == apcSoloRow) ? TrackAction::Solo : TrackAction::Mute;
+        for (auto &gesture : trackGestures_) {
+          if (gesture.action == action) {
+            gesture.undoOnRelease = false;
+          }
+        }
+      }
+      if (row == apcSoloRow) {
+        soloHeld_ = isPress(message);
+      } else {
+        muteHeld_ = isPress(message);
+      }
+      MarkLedsDirty();
+      RefreshLeds();
+      message.Consume();
+      return true;
+    }
     if (!IsLiveModeActive()) {
       return false;
     }
@@ -358,6 +401,13 @@ bool ApcMiniMk2Surface::OnMidiMessage(MidiMessage &message) {
 
   if (isShiftButton(message.data1_)) {
     shiftHeld_ = isPress(message);
+    if (!shiftHeld_) {
+      for (auto &gesture : trackGestures_) {
+        gesture.undoOnRelease = false;
+      }
+      soloHeld_ = false;
+      muteHeld_ = false;
+    }
     MarkLedsDirty();
     RefreshLeds();
     message.Consume();
@@ -381,6 +431,13 @@ void ApcMiniMk2Surface::RefreshLeds() {
   GetPlayer()->FillControlSurfaceState(state, GetSongWindowOffset(),
                                        kApcButtonCount);
 
+  if (state.isRunning != ledsWereRunning_) {
+    // Reassert every pad on transport changes, including pads whose cached
+    // state is already steady but whose previous pulse-clear was missed.
+    resetLedCache();
+    ledsWereRunning_ = state.isRunning;
+  }
+
   if (state.isLiveMode) {
     cacheBaseGridColors();
   }
@@ -402,9 +459,6 @@ void ApcMiniMk2Surface::RefreshLeds() {
           case ControlSurfaceState::Cell::Queued:
             color = kApcColorYellow;
             break;
-          case ControlSurfaceState::Cell::Muted:
-            color = kApcColorRed;
-            break;
           case ControlSurfaceState::Cell::NoteOff:
             color = noteOffColor_;
             break;
@@ -418,6 +472,14 @@ void ApcMiniMk2Surface::RefreshLeds() {
           default:
             color = emptyColor_;
             break;
+          }
+
+          if (soloMask_ != 0 && (soloMask_ & (1U << channel)) == 0) {
+            if (behavior == kApcPulse) {
+              color = kApcColorDimGreen;
+            } else {
+              behavior = kApcSolidDim;
+            }
           }
         }
 
@@ -436,29 +498,39 @@ void ApcMiniMk2Surface::RefreshLeds() {
   {
     for (int channel = 0; channel < kApcButtonCount; ++channel) {
       uint8_t value = kApcLedOff;
-      if (trackLedValue_[channel] != value) {
-        trackLedValue_[channel] = value;
-        appendMidiMessage(pos, MidiMessage::MIDI_NOTE_ON,
-                          static_cast<uint8_t>(trackNoteFor(channel)), value);
+      if (state.isLiveMode && soloMask_ == 0 && state.channelMuted[channel]) {
+        value = kApcLedOn;
       }
+      // Reassert the track LEDs on release as well as press, even when the
+      // cached value is unchanged, so an unmute explicitly clears its LED.
+      trackLedValue_[channel] = value;
+      appendMidiMessage(pos, MidiMessage::MIDI_NOTE_ON,
+                        static_cast<uint8_t>(trackNoteFor(channel)), value);
     }
   }
 
   {
+    const bool soloActive = soloMask_ != 0;
+    const bool muteActive =
+        (soloActive ? soloMuteMask_ : channelMuteMask()) != 0;
     for (int row = 0; row < kApcButtonCount; ++row) {
       uint8_t value = kApcLedOff;
 
       if (shiftHeld_) {
-        if (row == kShiftActionTransport) {
-          value = state.isRunning ? kApcLedBlink : kApcLedOn;
+        if (row == apcSoloRow || row == apcMuteRow ||
+            row == kShiftActionTransport) {
+          value = kApcLedOn;
         }
       } else if (state.isLiveMode) {
         const auto rowState = GetRowState(state, kApcButtonCount, row);
 
-        if (rowState.playing)
-          value = kApcLedBlink;
-        else if (rowState.queued || rowState.playable)
+        if (rowState.playing || rowState.queued || rowState.playable)
           value = kApcLedOn;
+      }
+
+      if (state.isLiveMode && ((row == apcSoloRow && soloActive) ||
+                               (row == apcMuteRow && muteActive))) {
+        value = kApcLedBlink;
       }
 
       if (sceneLedValue_[row] != value) {
@@ -543,6 +615,16 @@ bool ApcMiniMk2Surface::isShiftButton(int note) const {
 }
 
 void ApcMiniMk2Surface::OnSurfaceStopped() {
+  soloHeld_ = false;
+  muteHeld_ = false;
+  soloMask_ = 0;
+  soloMuteMask_ = 0;
+  for (auto &gesture : trackGestures_) {
+    gesture = {};
+  }
+  for (auto &state : faderPickup_) {
+    state = {};
+  }
   clearAllLeds(true);
   introduced_ = false;
   shiftHeld_ = false;
@@ -619,36 +701,110 @@ void ApcMiniMk2Surface::resetLedCache() {
   }
 }
 
-void ApcMiniMk2Surface::handleFaderMove(int faderIndex, uint8_t value) {
-  updateProjectMixerFader(faderIndex, value);
-  MarkLedsDirty();
-  RefreshLeds();
+uint8_t ApcMiniMk2Surface::channelMuteMask() const {
+  uint8_t mask = 0;
+  for (int32_t channel = 0; channel < kApcButtonCount; ++channel) {
+    if (GetPlayer()->IsChannelMuted(channel)) {
+      mask |= 1U << channel;
+    }
+  }
+  return mask;
 }
 
-void ApcMiniMk2Surface::updateProjectMixerFader(int faderIndex, uint8_t value) {
-  Player *player = GetPlayer();
-  Project *project = (player != nullptr) ? player->GetProject() : nullptr;
-  if ((project == nullptr) || (faderIndex < 0) ||
-      (faderIndex >= kApcFaderCount)) {
+void ApcMiniMk2Surface::restoreChannelMuteMask(uint8_t mask) {
+  for (int32_t channel = 0; channel < kApcButtonCount; ++channel) {
+    GetPlayer()->SetChannelMute(channel, (mask & (1U << channel)) != 0);
+  }
+}
+
+bool ApcMiniMk2Surface::handleTrackAction(int32_t channel, bool pressed) {
+  const uint8_t channelBit = static_cast<uint8_t>(1U << channel);
+  TrackGesture &gesture = trackGestures_[channel];
+  if (!pressed) {
+    if (gesture.action == TrackAction::None) {
+      return false;
+    }
+    const bool modifierHeld =
+        shiftHeld_ && ((gesture.action == TrackAction::Mute && muteHeld_) ||
+                       (gesture.action == TrackAction::Solo && soloHeld_));
+    if (gesture.undoOnRelease && modifierHeld && GetPlayer() != nullptr) {
+      if (gesture.action == TrackAction::Mute) {
+        GetPlayer()->SetChannelMute(
+            channel, (gesture.previousMuteMask & (1U << channel)) != 0);
+      } else {
+        soloMask_ =
+            static_cast<uint8_t>((soloMask_ & ~channelBit) |
+                                 (gesture.previousSoloMask & channelBit));
+        restoreChannelMuteMask(soloMask_ != 0 ? static_cast<uint8_t>(~soloMask_)
+                                              : soloMuteMask_);
+      }
+    }
+    gesture = {};
+    return true;
+  }
+
+  if (!IsLiveModeActive() || !shiftHeld_ || (!muteHeld_ && !soloHeld_)) {
+    return false;
+  }
+  if (gesture.action != TrackAction::None) {
+    return true;
+  }
+  gesture = {.action = muteHeld_ ? TrackAction::Mute : TrackAction::Solo,
+             .previousMuteMask = channelMuteMask(),
+             .previousSoloMask = soloMask_};
+  if (gesture.action == TrackAction::Mute) {
+    GetPlayer()->SetChannelMute(channel, !GetPlayer()->IsChannelMuted(channel));
+  } else {
+    if (soloMask_ == 0) {
+      soloMuteMask_ = channelMuteMask();
+    }
+    soloMask_ ^= channelBit;
+    restoreChannelMuteMask(soloMask_ != 0 ? static_cast<uint8_t>(~soloMask_)
+                                          : soloMuteMask_);
+  }
+  return true;
+}
+
+void ApcMiniMk2Surface::handleFaderMove(int faderIndex, uint8_t value) {
+  if ((faderIndex < 0) || (faderIndex >= kApcFaderCount)) {
     return;
   }
 
-  Variable *variable = nullptr;
-  int scaledValue = 0;
-
-  if (faderIndex < kApcButtonCount) {
-    variable = project->FindVariable(GetChannelVolumeFourCC(faderIndex));
-    scaledValue = scaleMidiValue(value, 99);
-  } else {
-    variable = project->FindVariable(FourCC::VarMasterVolume);
-    scaledValue = scaleMidiValue(value, 100);
+  Player *player = GetPlayer();
+  Project *project = (player != nullptr) ? player->GetProject() : nullptr;
+  if (project == nullptr) {
+    return;
   }
 
-  if (variable != nullptr) {
-    variable->SetInt(scaledValue);
-    if (AppWindow *appWindow = AppWindow::GetInstance()) {
-      appWindow->SetMixerViewDirty();
-    }
+  Variable *variable = project->FindVariable(
+      (faderIndex < kApcButtonCount) ? GetChannelVolumeFourCC(faderIndex)
+                                     : FourCC::VarMasterVolume);
+  if (variable == nullptr) {
+    return;
+  }
+
+  const int32_t volume = scaleMidiValue(value, Project::MixerVolumeMaximum);
+  const int32_t target = variable->GetInt();
+  FaderPickupState &state = faderPickup_[faderIndex];
+
+  // A volume change from another control requires pickup again.
+  if (target != state.lastWrittenValue) {
+    state.pickedUp = false;
+  }
+  if (volume == target || (state.previousVolume >= 0 &&
+                           target >= std::min(state.previousVolume, volume) &&
+                           target <= std::max(state.previousVolume, volume))) {
+    state.pickedUp = true;
+  }
+  state.previousVolume = volume;
+  if (!state.pickedUp) {
+    return;
+  }
+
+  variable->SetInt(volume);
+  state.lastWrittenValue = volume;
+  if (AppWindow *appWindow = AppWindow::GetInstance()) {
+    appWindow->SetMixerViewDirty();
   }
 }
 

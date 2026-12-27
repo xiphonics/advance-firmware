@@ -21,6 +21,9 @@
 
 class MixerView : public FieldView {
 public:
+  // The normal body starts below the two small-font information rows.
+  GUIPoint GetAnchor() override { return GUIPoint(5, 0); }
+
   MixerView(GUIWindow &w, ViewData *viewData);
   ~MixerView();
   void Reset();

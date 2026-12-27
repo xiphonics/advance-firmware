@@ -1,4 +1,5 @@
 build**
+!tools/build-wasm.sh
 ref/**
 doxygen/html/**
 projects/buildOSX/**
@@ -42,3 +43,9 @@ optbuild/**
 AGENTS.md
 sources/.cache/**
 tests/.cache/**
+web/node_modules/
+web/dist/
+web/playwright-report/
+web/test-results/
+web/public/wasm/*
+refs/**

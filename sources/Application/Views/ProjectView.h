@@ -48,6 +48,9 @@ private:
 
 class ProjectView : public FieldView, public I_Observer {
 public:
+  // The normal body starts below the two small-font information rows.
+  GUIPoint GetAnchor() override { return GUIPoint(5, 0); }
+
   ProjectView(GUIWindow &w, ViewData *data);
   virtual ~ProjectView();
   void Reset();
@@ -103,6 +106,7 @@ private:
   etl::string<MAX_PROJECT_NAME_LENGTH> oldProjName_;
 
   void DrawRenderSelectionSummary(const GUIRect &selectionRect);
+  void OnProjectNameEntered(View &view, ModalView &dialog);
   bool CanExit();
 };
 #endif

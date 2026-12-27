@@ -33,7 +33,25 @@ constexpr uint32_t GetAvailableCapacity(uint32_t writeOffset,
 
 constexpr bool Fits(uint32_t writeOffset, uint32_t storeLimit,
                     uint32_t sampleSize) {
-  return sampleSize <= GetAvailableCapacity(writeOffset, storeLimit);
+  return storeLimit != 0 && sampleSize != 0 &&
+         sampleSize <= GetAvailableCapacity(writeOffset, storeLimit);
+}
+
+enum class Store { None, First, Second };
+
+// A zero limit disables a region entirely. Choose the smaller usable region
+// when a sample fits both, preserving the larger one for later imports.
+constexpr Store SelectStore(uint32_t writeOffset1, uint32_t storeLimit1,
+                            uint32_t writeOffset2, uint32_t storeLimit2,
+                            uint32_t sampleSize) {
+  const bool fits1 = Fits(writeOffset1, storeLimit1, sampleSize);
+  const bool fits2 = Fits(writeOffset2, storeLimit2, sampleSize);
+  if (fits1 &&
+      (!fits2 || GetAvailableCapacity(writeOffset1, storeLimit1) <
+                     GetAvailableCapacity(writeOffset2, storeLimit2))) {
+    return Store::First;
+  }
+  return fits2 ? Store::Second : Store::None;
 }
 
 constexpr bool FitsInEither(uint32_t writeOffset1, uint32_t storeLimit1,

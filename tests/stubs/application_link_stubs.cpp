@@ -11,6 +11,7 @@
 #include "Application/Audio/RecordStreamer.h"
 #include "Application/Player/Player.h"
 #include "Application/Player/PlayerMixer.h"
+#include "PlayerCommandTestState.h"
 #include "Services/Midi/ControlSurface/ApcMiniMk2Surface.h"
 #include "Services/Midi/ControlSurface/ControlSurfaceDevice.h"
 #include "Services/Midi/ControlSurface/LaunchpadMiniMk3Surface.h"
@@ -26,6 +27,7 @@ extern "C" const firmware_info_t firmware_info = {
 };
 
 namespace {
+PlayerCommandTestState playerCommandState;
 constexpr size_t kQueuedMidiMessageCapacity = 64;
 MidiMessage gQueuedMidiMessages[kQueuedMidiMessageCapacity];
 size_t gQueuedMidiMessageCount = 0;
@@ -43,6 +45,10 @@ int selectedMidiInputChannel = -1;
 int selectedMidiInputProgram = -1;
 bool gPlayerRunning = false;
 } // namespace
+
+PlayerCommandTestState &GetPlayerCommandTestState() {
+  return playerCommandState;
+}
 
 void ClearQueuedMidiMessagesForTest() { gQueuedMidiMessageCount = 0; }
 
@@ -112,6 +118,12 @@ void MidiService::QueueMessage(MidiMessage &message) {
   }
 }
 
+void MidiService::SendImmediate(MidiMessage &message) {
+  if (gQueuedMidiMessageCount < kQueuedMidiMessageCapacity) {
+    gQueuedMidiMessages[gQueuedMidiMessageCount++] = message;
+  }
+}
+
 void MidiService::RegisterActiveChannel(uint8_t channel) { (void)channel; }
 
 bool MidiService::IsInputProgramSelected(int midiChannel,
@@ -146,7 +158,7 @@ bool RecordStreamer::Render(AudioSample *buffer, int samplecount) {
   return false;
 }
 
-PlayerMixer::PlayerMixer() {}
+PlayerMixer::PlayerMixer() { ++playerCommandState.mixerConstructions; }
 
 void PlayerMixer::Update(Observable &o, I_ObservableData *d) {
   (void)o;
@@ -159,7 +171,23 @@ void PlayerMixer::Lock() {}
 
 void PlayerMixer::Unlock() {}
 
-Player::Player() {}
+Player::Player() { playerCommandState.owner = &mixer_; }
+
+bool PlayerMixer::ProcessVoiceCommand(int channel, TrackerCommand command,
+                                      ushort value) {
+  playerCommandState.receiver = this;
+  ++playerCommandState.voiceCalls;
+  playerCommandState.channel = channel;
+  playerCommandState.command = command;
+  playerCommandState.value = value;
+  return playerCommandState.voiceHandled;
+}
+
+bool Player::ProcessChannelCommand(int channel, TrackerCommand command,
+                                   ushort value) {
+  ++playerCommandState.playerCalls;
+  return playerCommandState.playerHandled;
+}
 
 Player *Player::GetExistingInstance() {
   if (!etl::singleton<Player>::is_valid()) {

@@ -280,13 +280,6 @@ static const ConfigParam configParams[] = {
      instrumentAuditionOnOff,
      2,
      false},
-    {"UIFONT",
-     {.intValue = ThemeConstants::DEFAULT_UIFONT},
-     FourCC::VarUIFont,
-     ThemeConstants::FONT_NAMES,
-     ThemeConstants::FONT_COUNT,
-     false},
-
     // {"RESERVED1", ThemeConstants::DEFAULT_RESERVED1,
     // FourCC::VarReserved1Color},
     // {"RESERVED2", ThemeConstants::DEFAULT_RESERVED2,
@@ -383,8 +376,6 @@ Config::Config()
                           DEFAULT_INSTRUMENT_AUDITION),
       importResampler_(FourCC::VarImportResampler, importResamplerOptions,
                        kImportResamplerOptionCount, DEFAULT_IMPORT_RESAMPLER),
-      uiFont_(FourCC::VarUIFont, ThemeConstants::FONT_NAMES,
-              ThemeConstants::FONT_COUNT, ThemeConstants::DEFAULT_UIFONT),
       themeName_(FourCC::VarThemeName, ThemeConstants::DEFAULT_THEME_NAME),
       backlightLevel_(FourCC::VarBacklightLevel, DEFAULT_BACKLIGHT_LEVEL),
       outputVolume_(FourCC::VarOutputVolume, DEFAULT_OUTPUT_VOLUME),
@@ -412,7 +403,6 @@ Config::Config()
   variables_.push_back(&remoteUI_);
   variables_.push_back(&instrumentAudition_);
   variables_.push_back(&importResampler_);
-  variables_.push_back(&uiFont_);
   variables_.push_back(&themeName_);
   variables_.push_back(&backlightLevel_);
   variables_.push_back(&outputVolume_);
@@ -658,16 +648,6 @@ bool Config::SaveTheme(tinyxml2::XMLPrinter *printer, const char *themeName) {
   // We don't need to save the theme name in the file
   // The filename itself serves as the theme name
 
-  // Save the font setting
-  Variable *fontVar = FindVariable(FourCC::VarUIFont);
-  if (fontVar) {
-    printer->OpenElement("Font");
-    char buf[16];
-    npf_snprintf(buf, sizeof(buf), "%d", fontVar->GetInt());
-    printer->PushAttribute("value", buf);
-    printer->CloseElement(); // Font
-  }
-
   // Write color variables
   WriteColorVariables(printer);
 
@@ -739,27 +719,16 @@ bool Config::LoadTheme(PersistencyDocument *doc) {
       char *elemName = doc->ElemName();
       Trace::Log("CONFIG", "Processing element: %s", elemName);
 
-      if (strcmp(elemName, "Font") == 0) {
-        // Process Font element attributes
-        while (doc->NextAttribute()) {
-          if (strcmp(doc->attrname_, "value") == 0) {
-            Trace::Log("CONFIG", "Found font value: %s", doc->attrval_);
-            // Parse font value as decimal
-            int fontValue = atoi(doc->attrval_);
-            Trace::Log("CONFIG", "Parsed font value: %d", fontValue);
-
-            Variable *fontVar = FindVariable(FourCC::VarUIFont);
-            if (fontVar) {
-              fontVar->SetInt(fontValue);
-              Trace::Log("CONFIG", "Set font variable to: %d", fontValue);
-            }
-          }
-        }
-      } else if (strcmp(elemName, "Color") == 0) {
+      // Unknown elements, including legacy Font settings, are ignored.
+      if (strcmp(elemName, "Color") == 0) {
         Trace::Log("CONFIG", "Found Color element");
 
         // Process this color element directly
         ReadColorVariable(doc);
+      } else {
+        // Consume obsolete/unknown leaf elements before advancing siblings.
+        while (doc->NextAttribute()) {
+        }
       }
     } while (doc->NextSibling());
   }
@@ -773,9 +742,6 @@ void Config::ResetTheme() {
     }
   }
 
-  if (Variable *font = FindVariable(FourCC::VarUIFont)) {
-    font->Reset();
-  }
   if (Variable *name = FindVariable(FourCC::VarThemeName)) {
     name->Reset();
   }

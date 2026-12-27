@@ -25,6 +25,9 @@
 
 class DeviceView : public FieldView, public I_Observer {
 public:
+  // The normal body starts below the two small-font information rows.
+  GUIPoint GetAnchor() override { return GUIPoint(5, 0); }
+
   DeviceView(GUIWindow &w, ViewData *data);
   virtual ~DeviceView();
 

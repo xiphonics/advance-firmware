@@ -37,7 +37,7 @@ Your picoTracker Advance comes included with a:
 
 * HiDPI 720x720 4" display
 * Powerful ARM processor
-* 48MB of sample memory per project
+* 48MB of sample memory per project (16MB on DIY board)
 * MicroSD for project, settings and sample storage
 * TRS and USB MIDI In/Out
 * Headphone/Line output and speaker

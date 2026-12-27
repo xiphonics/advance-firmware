@@ -202,34 +202,35 @@ void LaunchpadMiniMk3Surface::RefreshLeds() {
       uint32_t baseRgb = 0;
       bool useRgb = false;
 
-      switch (state.cells[channel][row]) {
-      case ControlSurfaceState::Cell::Playing:
-        color = kColorGreen;
-        mode = kLedModePulse;
-        break;
-      case ControlSurfaceState::Cell::Queued:
-        color = kColorYellow;
-        break;
-      case ControlSurfaceState::Cell::Muted:
+      if (state.channelMuted[channel]) {
         color = kColorDimRed;
-        break;
-      case ControlSurfaceState::Cell::NoteOff:
-        baseRgb = noteOffRgb_;
-        useRgb = true;
-        break;
-      case ControlSurfaceState::Cell::FirstPattern:
-        baseRgb = firstPatternRgb_;
-        useRgb = true;
-        break;
-      case ControlSurfaceState::Cell::Populated:
-        baseRgb = patternRgb_;
-        useRgb = true;
-        break;
-      case ControlSurfaceState::Cell::Empty:
-      default:
-        baseRgb = emptyRgb_;
-        useRgb = true;
-        break;
+      } else {
+        switch (state.cells[channel][row]) {
+        case ControlSurfaceState::Cell::Playing:
+          color = kColorGreen;
+          mode = kLedModePulse;
+          break;
+        case ControlSurfaceState::Cell::Queued:
+          color = kColorYellow;
+          break;
+        case ControlSurfaceState::Cell::NoteOff:
+          baseRgb = noteOffRgb_;
+          useRgb = true;
+          break;
+        case ControlSurfaceState::Cell::FirstPattern:
+          baseRgb = firstPatternRgb_;
+          useRgb = true;
+          break;
+        case ControlSurfaceState::Cell::Populated:
+          baseRgb = patternRgb_;
+          useRgb = true;
+          break;
+        case ControlSurfaceState::Cell::Empty:
+        default:
+          baseRgb = emptyRgb_;
+          useRgb = true;
+          break;
+        }
       }
 
       if (useRgb) {

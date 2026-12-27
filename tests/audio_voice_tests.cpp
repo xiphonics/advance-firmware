@@ -71,17 +71,6 @@ void I_Instrument::CloneFrom(I_Instrument &src) {
   }
 }
 
-void TableSaveState::Reset() {
-  position_[0] = 0;
-  position_[1] = 0;
-  position_[2] = 0;
-  for (int i = 0; i < TABLE_STEPS; ++i) {
-    hopCount_[i][0] = 0;
-    hopCount_[i][1] = 0;
-    hopCount_[i][2] = 0;
-  }
-}
-
 namespace {
 class StubInstrument : public I_Instrument {
 public:
